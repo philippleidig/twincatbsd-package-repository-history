@@ -5,6 +5,7 @@ import os
 import shutil
 import json
 import re
+import sys
 from bs4 import BeautifulSoup
 from datetime import datetime
 from urllib.parse import urljoin
@@ -12,7 +13,11 @@ from urllib.parse import urljoin
 
 REPOSITORY_URL = 'https://tcbsd.beckhoff.com/TCBSD/14/stable/packages/'
 
-PACKAGESITE_TZST = 'packagesite.tzst'
+# pkg 2.x publishes the catalogue as packagesite.pkg (still a zstd-compressed tar).
+# packagesite.tzst is the legacy name used by older repositories; it is only tried
+# as a fallback. Beckhoff switched names in 2026 and the stale .tzst stayed online
+# for a while before being removed (HTTP 404).
+PACKAGESITE_ARCHIVES = ['packagesite.pkg', 'packagesite.tzst']
 PACKAGESITE_HTML = 'packagesite.html'
 PACKAGESITE_TZST_PATH = 'packagesite.tzst'
 PACKAGESITE_TAR_PATH = 'packagesite.tar'
@@ -172,7 +177,7 @@ def fix_json_syntax(file_path):
         print(f'Formatted JSON saved as packagesite.json successfully.')
         
     except json.JSONDecodeError as e:
-        print(f"Error while parsing JSON: {e}")
+        sys.exit(f"ERROR while parsing JSON: {e}")
 
 def sort_json_content_in_file(file_path):
     """Sorts the JSON content in the specified file alphabetically by keys."""
@@ -323,22 +328,38 @@ def update_table_in_readme(file_path, build, release_date, freebsd_version, pack
 
 
 
+def build_already_recorded(repo_version):
+    history = load_json_file(PACKAGES_PATH)
+    return bool(history) and repo_version in history.get('builds', {})
+
+def download_packagesite(tzst_path):
+    """Downloads the package catalogue, trying the current and the legacy file name."""
+    for name in PACKAGESITE_ARCHIVES:
+        url = urljoin(REPOSITORY_URL, name)
+        print(url)
+        if download_file(url, tzst_path):
+            return True
+    return False
+
+
 def run():
 
-    tzst_url = urljoin(REPOSITORY_URL, PACKAGESITE_TZST)
     html_url = urljoin(REPOSITORY_URL, PACKAGESITE_HTML)
-
-    print(tzst_url)
     print(html_url)
 
     # Download and parse packagesite.html for build version and date
     repo_date, repo_version, freebsd_version, packages_count = get_build_information(html_url)
 
+    print(f"Date: {repo_date} Build: {repo_version} FreeBSD Version: {freebsd_version} Packages: {packages_count}")
+
+    if build_already_recorded(repo_version):
+        print(f"Build {repo_version} is already recorded in {PACKAGES_PATH}. Nothing to do.")
+        set_environment_variable("REPOSITORY_UPDATED", "false")
+        return
+
     # Set build meta data as environment variables
     set_environment_variable("REPOSITORY_DATE", repo_date)
     set_environment_variable("REPOSITORY_BUILD", repo_version)
-
-    print(f"Date: {repo_date} Build: {repo_version} FreeBSD Version: {freebsd_version} Packages: {packages_count}")
 
     # Extract the packagesite.yaml file from packagesite.tar 
     if not os.path.exists(TEMP_PATH):
@@ -347,16 +368,16 @@ def run():
     tzst_path = os.path.join(TEMP_PATH, PACKAGESITE_TZST_PATH)
     tar_path = os.path.join(TEMP_PATH, PACKAGESITE_TAR_PATH)
 
-    #  Download the packagesite.tzst file
-    if not download_file(tzst_url, tzst_path):
-        return
+    # Download the package catalogue (packagesite.pkg, legacy: packagesite.tzst)
+    if not download_packagesite(tzst_path):
+        sys.exit("ERROR: could not download the package catalogue.")
 
-    # Decompress the packagesite.tzst file into a packagesite.tar file
+    # Decompress the catalogue into a packagesite.tar file
     if not decompress_file(tzst_path, tar_path):
-        return
+        sys.exit("ERROR: could not decompress the package catalogue.")
 
     if not extract_tar_file(tar_path, TEMP_PATH):
-        return
+        sys.exit("ERROR: could not extract the package catalogue.")
 
     yaml_path = os.path.join(TEMP_PATH, PACKAGESITE_YAML_PATH)
     json_path = os.path.join(TEMP_PATH, PACKAGESITE_JSON_PATH)
@@ -385,6 +406,8 @@ def run():
 
     today = datetime.today().strftime('%Y-%m-%d')   
     update_table_in_readme(README_PATH, repo_version, repo_date, freebsd_version, packages_count, today)
+
+    set_environment_variable("REPOSITORY_UPDATED", "true")
 
     print('Process completed successfully!')
 
