@@ -1,9 +1,13 @@
 import { useRef } from 'react';
 import { BuildInfo } from '../types/package';
+import type { Release } from '../hooks/usePackageData';
 
 interface HeaderProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  releases: readonly Release[];
+  selectedRelease: Release;
+  onSelectRelease: (release: Release) => void;
   builds: Record<string, BuildInfo>;
   selectedBuild: string;
   onSelectBuild: (buildId: string) => void;
@@ -17,7 +21,7 @@ interface HeaderProps {
   compact?: boolean;
 }
 
-export function Header({ theme, onToggleTheme, builds, selectedBuild, onSelectBuild, onUploadPackageLog, onCompareBuilds, onImpactAnalysis, compact = false }: HeaderProps) {
+export function Header({ theme, onToggleTheme, releases, selectedRelease, onSelectRelease, builds, selectedBuild, onSelectBuild, onUploadPackageLog, onCompareBuilds, onImpactAnalysis, compact = false }: HeaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -41,6 +45,23 @@ export function Header({ theme, onToggleTheme, builds, selectedBuild, onSelectBu
       <header className="shrink-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-3 py-2 flex items-center justify-between gap-3 shadow-xs">
         <img src="./images/twincatbsd.svg" alt="TwinCAT/BSD" className="h-6 shrink-0" />
 
+        <div className="flex items-center gap-2 min-w-0">
+        <label htmlFor="release-select" className="sr-only">
+          TwinCAT/BSD release
+        </label>
+        <select
+          id="release-select"
+          value={selectedRelease}
+          onChange={(e) => onSelectRelease(e.target.value as Release)}
+          className="min-h-11 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-2 text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-twincat-red"
+        >
+          {releases.map((release) => (
+            <option key={release} value={release}>
+              BSD {release}
+            </option>
+          ))}
+        </select>
+
         <label htmlFor="build-select" className="sr-only">
           Build
         </label>
@@ -56,6 +77,7 @@ export function Header({ theme, onToggleTheme, builds, selectedBuild, onSelectBu
             </option>
           ))}
         </select>
+        </div>
       </header>
     );
   }
@@ -71,6 +93,24 @@ export function Header({ theme, onToggleTheme, builds, selectedBuild, onSelectBu
       </div>
 
       <div className="flex items-center gap-2 md:gap-6 flex-wrap justify-end">
+        <div className="flex items-center gap-3">
+          <label htmlFor="release-select" className="hidden sm:inline text-sm font-medium text-slate-600 dark:text-slate-300">
+            TwinCAT/BSD:
+          </label>
+          <select
+            id="release-select"
+            value={selectedRelease}
+            onChange={(e) => onSelectRelease(e.target.value as Release)}
+            className="bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-twincat-red"
+          >
+            {releases.map((release) => (
+              <option key={release} value={release}>
+                {release}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="flex items-center gap-3">
           <label htmlFor="build-select" className="hidden sm:inline text-sm font-medium text-slate-600 dark:text-slate-300">
             Build:

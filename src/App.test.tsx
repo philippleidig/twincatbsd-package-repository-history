@@ -176,6 +176,24 @@ describe('App on desktop', () => {
     expect(screen.getByRole('button', { name: 'Close gtk3' })).toBeInTheDocument();
   });
 
+  it('loads the newest release first and switches to the data of another release', async () => {
+    setViewport('desktop');
+    const fetchMock = mockPackageDataFetch();
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByAltText('TwinCAT/BSD');
+
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/data\/15\/packagehistory\.json$/));
+    await openPackage(user, 'gtk3');
+
+    await user.selectOptions(screen.getByLabelText('TwinCAT/BSD:'), '14');
+    await screen.findByAltText('TwinCAT/BSD');
+
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/data\/14\/packagehistory\.json$/));
+    expect(screen.queryByRole('button', { name: 'Close gtk3' })).not.toBeInTheDocument();
+    expect(localStorage.getItem('tcbsd-release')).toBe('14');
+  });
+
   it('keeps the disclaimer in the footer', async () => {
     await renderApp('desktop');
 

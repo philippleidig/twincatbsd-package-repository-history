@@ -15,6 +15,9 @@ function setup(overrides: Partial<React.ComponentProps<typeof Header>> = {}) {
   const props = {
     theme: 'light' as const,
     onToggleTheme: vi.fn(),
+    releases: ['15', '14'] as const,
+    selectedRelease: '15' as const,
+    onSelectRelease: vi.fn(),
     builds: packageHistory.builds,
     selectedBuild: '347903',
     onSelectBuild: vi.fn(),
@@ -52,6 +55,14 @@ describe('Header (desktop)', () => {
     await user.selectOptions(screen.getByLabelText('Build:'), '334630');
     expect(props.onSelectBuild).toHaveBeenCalledWith('334630');
   });
+
+  it('reports release changes', async () => {
+    const { props, user } = setup();
+
+    expect(screen.getByLabelText('TwinCAT/BSD:')).toHaveValue('15');
+    await user.selectOptions(screen.getByLabelText('TwinCAT/BSD:'), '14');
+    expect(props.onSelectRelease).toHaveBeenCalledWith('14');
+  });
 });
 
 describe('Header (compact / phone)', () => {
@@ -81,5 +92,13 @@ describe('Header (compact / phone)', () => {
 
     await user.selectOptions(screen.getByLabelText('Build'), '334630');
     expect(props.onSelectBuild).toHaveBeenCalledWith('334630');
+  });
+
+  it('switches releases', async () => {
+    const { props, user } = setup({ compact: true });
+
+    expect(screen.getByRole('option', { name: 'BSD 14' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('TwinCAT/BSD release'), '14');
+    expect(props.onSelectRelease).toHaveBeenCalledWith('14');
   });
 });

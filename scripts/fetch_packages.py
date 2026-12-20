@@ -11,7 +11,11 @@ from datetime import datetime
 from urllib.parse import urljoin
 
 
-REPOSITORY_URL = 'https://tcbsd.beckhoff.com/TCBSD/14/stable/packages/'
+# TwinCAT/BSD major releases that are tracked. Each one is fetched from its own
+# stable repository and stored in its own data folder (data/<release>/).
+REPOSITORY_BASE_URL = 'https://tcbsd.beckhoff.com/TCBSD/'
+RELEASES = ['14', '15']
+DATA_PATH = 'data'
 
 # pkg 2.x publishes the catalogue as packagesite.pkg (still a zstd-compressed tar).
 # packagesite.tzst is the legacy name used by older repositories; it is only tried
@@ -25,7 +29,7 @@ PACKAGESITE_YAML_PATH = 'packagesite.yaml'
 PACKAGESITE_JSON_PATH = 'packagesite.json'
 TEMP_PATH = 'temp'
 
-PACKAGES_PATH = 'packagehistory.json'
+PACKAGEHISTORY_JSON_PATH = 'packagehistory.json'
 README_PATH = "README.md"
 
 def load_json_file(file_path):
@@ -87,14 +91,14 @@ def integrate_packagesite_into_output(packagesite_path, output_path, repo_versio
     # Load data from packagesite.json
     packagesite_data = load_json_file(packagesite_path)
     if not packagesite_data:
-        print(f"Failed to load {packagesite_path}. Aborting integration.")
-        return
+        sys.exit(f"ERROR: failed to load {packagesite_path}.")
 
-    # Load data from output.json
-    output_data = load_json_file(output_path)
-    if not output_data:
-        print(f"Failed to load {output_path}. Aborting integration.")
-        return
+    # Load data from output.json; a release that is tracked for the first time starts empty
+    if os.path.exists(output_path):
+        output_data = load_json_file(output_path)
+    else:
+        print(f"{output_path} does not exist yet, starting a new package history.")
+        output_data = {'builds': {}, 'packages': {}}
 
     # Update output.json with the new packagesite data
     updated_output = update_output_json(packagesite_data, output_data, repo_version, repo_date, freebsd_version, packages_count)
@@ -294,57 +298,70 @@ def write_readme(file_path, content):
     with open(file_path, 'w') as file:
         file.write(content)
 
-def append_to_markdown_table(existing_table, build, release_date, freebsd_version, package_count, update_date):
-    """Appends a new row to the existing Markdown table."""
-    new_row = f"| {build} | {release_date} | {freebsd_version} | {package_count} | {update_date} |\n"
-    return existing_table + new_row
+def release_paths(release):
+    data_dir = os.path.join(DATA_PATH, release)
+    return (
+        urljoin(REPOSITORY_BASE_URL, f'{release}/stable/packages/'),
+        os.path.join(data_dir, PACKAGESITE_JSON_PATH),
+        os.path.join(data_dir, PACKAGEHISTORY_JSON_PATH),
+    )
 
-def update_table_in_readme(file_path, build, release_date, freebsd_version, package_count, update_date):
-    """Finds the table in the README.md, renames the column header, and extends the table."""
-    # Read the README file
+def readme_table_header():
+    return ("| Build  | Release Date | FreeBSD Version | Package Count | Update Date |\n"
+            "|--------|--------------|-----------------|---------------|-------------|\n")
+
+def update_table_in_readme(file_path, release, build, release_date, freebsd_version, package_count, update_date):
+    """Appends a row to the build table of the given release (### TwinCAT/BSD <release>).
+
+    The section and its table are created at the end of the README if they do not exist yet.
+    """
     content = read_readme(file_path)
-    
-    # Regex pattern to identify the table with the old column header 'Pipeline Run'
-    table_pattern = re.compile(r"(\| Build\s*\|\s*Release Date\s*\|\s*FreeBSD Version\s*\|\s*Package Count\s*\|\s*Update Date\s*\|\n\|[-|]+\|\n(?:\|.*\|\n)*)")
-    
-    # Search for the table in the content
-    match = table_pattern.search(content)
-    
+    new_row = f"| {build} | {release_date} | {freebsd_version} | {package_count} | {update_date} |\n"
+
+    section_pattern = re.compile(
+        rf"(^### TwinCAT/BSD {re.escape(release)}\s*\n+"
+        r"\| Build\s*\|\s*Release Date\s*\|\s*FreeBSD Version\s*\|\s*Package Count\s*\|\s*Update Date\s*\|\n"
+        r"\|[-|]+\|\n(?:\|.*\|\n)*)",
+        re.MULTILINE,
+    )
+    match = section_pattern.search(content)
+
     if match:
-        # Found table content
-        existing_table = match.group(1)
-
-        # Append a new row to the table
-        updated_table = append_to_markdown_table(existing_table, build, release_date, freebsd_version, package_count, update_date)
-        
-        # Replace the old table with the updated table in the content
-        updated_content = content.replace(existing_table, updated_table)
-        
-        # Write the updated content back to the README file
-        write_readme(file_path, updated_content)
-        print("The table has been successfully updated, and the column header renamed.")
+        content = content[:match.end()] + new_row + content[match.end():]
     else:
-        print("No matching table found in the README.md file.")
+        if not content.endswith('\n'):
+            content += '\n'
+        content += f"\n### TwinCAT/BSD {release}\n\n" + readme_table_header() + new_row
+
+    write_readme(file_path, content)
+    print(f"README table for TwinCAT/BSD {release} updated with build {build}.")
 
 
-
-def build_already_recorded(repo_version):
-    history = load_json_file(PACKAGES_PATH)
+def build_already_recorded(history_path, repo_version):
+    if not os.path.exists(history_path):
+        return False
+    history = load_json_file(history_path)
     return bool(history) and repo_version in history.get('builds', {})
 
-def download_packagesite(tzst_path):
+def download_packagesite(repository_url, tzst_path):
     """Downloads the package catalogue, trying the current and the legacy file name."""
     for name in PACKAGESITE_ARCHIVES:
-        url = urljoin(REPOSITORY_URL, name)
+        url = urljoin(repository_url, name)
         print(url)
         if download_file(url, tzst_path):
             return True
     return False
 
 
-def run():
+def fetch_release(release):
+    """Fetches the stable repository of one TwinCAT/BSD release.
 
-    html_url = urljoin(REPOSITORY_URL, PACKAGESITE_HTML)
+    Returns "<date>_<build>" when a new build was recorded, otherwise None.
+    """
+    repository_url, packagesite_path, history_path = release_paths(release)
+    html_url = urljoin(repository_url, PACKAGESITE_HTML)
+
+    print(f"===== TwinCAT/BSD {release} =====")
     print(html_url)
 
     # Download and parse packagesite.html for build version and date
@@ -352,37 +369,33 @@ def run():
 
     print(f"Date: {repo_date} Build: {repo_version} FreeBSD Version: {freebsd_version} Packages: {packages_count}")
 
-    if build_already_recorded(repo_version):
-        print(f"Build {repo_version} is already recorded in {PACKAGES_PATH}. Nothing to do.")
-        set_environment_variable("REPOSITORY_UPDATED", "false")
-        return
+    if build_already_recorded(history_path, repo_version):
+        print(f"Build {repo_version} is already recorded in {history_path}. Nothing to do.")
+        return None
 
-    # Set build meta data as environment variables
-    set_environment_variable("REPOSITORY_DATE", repo_date)
-    set_environment_variable("REPOSITORY_BUILD", repo_version)
+    temp_path = os.path.join(TEMP_PATH, release)
+    delete_folder_recursively(temp_path)
+    os.makedirs(temp_path)
+    os.makedirs(os.path.dirname(packagesite_path), exist_ok=True)
 
-    # Extract the packagesite.yaml file from packagesite.tar 
-    if not os.path.exists(TEMP_PATH):
-        os.makedirs(TEMP_PATH)  # Create directory if it doesn't exist
-
-    tzst_path = os.path.join(TEMP_PATH, PACKAGESITE_TZST_PATH)
-    tar_path = os.path.join(TEMP_PATH, PACKAGESITE_TAR_PATH)
+    tzst_path = os.path.join(temp_path, PACKAGESITE_TZST_PATH)
+    tar_path = os.path.join(temp_path, PACKAGESITE_TAR_PATH)
 
     # Download the package catalogue (packagesite.pkg, legacy: packagesite.tzst)
-    if not download_packagesite(tzst_path):
-        sys.exit("ERROR: could not download the package catalogue.")
+    if not download_packagesite(repository_url, tzst_path):
+        sys.exit(f"ERROR: could not download the package catalogue of TwinCAT/BSD {release}.")
 
     # Decompress the catalogue into a packagesite.tar file
     if not decompress_file(tzst_path, tar_path):
         sys.exit("ERROR: could not decompress the package catalogue.")
 
-    if not extract_tar_file(tar_path, TEMP_PATH):
+    if not extract_tar_file(tar_path, temp_path):
         sys.exit("ERROR: could not extract the package catalogue.")
 
-    yaml_path = os.path.join(TEMP_PATH, PACKAGESITE_YAML_PATH)
-    json_path = os.path.join(TEMP_PATH, PACKAGESITE_JSON_PATH)
+    yaml_path = os.path.join(temp_path, PACKAGESITE_YAML_PATH)
+    json_path = os.path.join(temp_path, PACKAGESITE_JSON_PATH)
 
-    # Rename yaml to json 
+    # Rename yaml to json
     rename_yaml_to_json(yaml_path, json_path)
 
     # Fix invalid json syntax
@@ -391,25 +404,43 @@ def run():
     # sort packages alphabetically in ascending order
     sort_json_content_in_file(json_path)
 
-    # update packages.json with new package version
-    integrate_packagesite_into_output(json_path, PACKAGES_PATH, repo_version, repo_date, freebsd_version, packages_count)
+    # update packagehistory.json with new package version
+    integrate_packagesite_into_output(json_path, history_path, repo_version, repo_date, freebsd_version, packages_count)
 
     # sort new added packages alphabetically in ascending order
-    sort_json_packages(json_path)
+    sort_json_packages(history_path)
 
-    # move packagesite.json from temp folder
-    # packagesite_path = os.path.join("..\\", PACKAGESITE_JSON_PATH)
-    move_file(json_path, PACKAGESITE_JSON_PATH)
+    # replace the current packagesite.json of this release
+    move_file(json_path, packagesite_path)
 
-    # delete temp folder recursively
+    delete_folder_recursively(temp_path)
+
+    today = datetime.today().strftime('%Y-%m-%d')
+    update_table_in_readme(README_PATH, release, repo_version, repo_date, freebsd_version, packages_count, today)
+
+    return f"{repo_date}_{repo_version}"
+
+
+def run():
+    updates = []
+    for release in RELEASES:
+        result = fetch_release(release)
+        if result:
+            updates.append(f"TCBSD{release} {result}")
+
     delete_folder_recursively(TEMP_PATH)
 
-    today = datetime.today().strftime('%Y-%m-%d')   
-    update_table_in_readme(README_PATH, repo_version, repo_date, freebsd_version, packages_count, today)
-
-    set_environment_variable("REPOSITORY_UPDATED", "true")
+    if updates:
+        message = ", ".join(updates)
+        set_environment_variable("REPOSITORY_UPDATED", "true")
+        set_environment_variable("COMMIT_MESSAGE", message)
+        print(f"Recorded new builds: {message}")
+    else:
+        set_environment_variable("REPOSITORY_UPDATED", "false")
+        print("No new builds.")
 
     print('Process completed successfully!')
 
 
-run()
+if __name__ == '__main__':
+    run()

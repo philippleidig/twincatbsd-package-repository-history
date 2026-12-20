@@ -5,7 +5,7 @@
   <img src="public/images/twincatbsd.svg" alt="TwinCAT/BSD" width="280">
 </picture>
 
-# TwinCAT/BSD 14 - Package History
+# TwinCAT/BSD - Package History
 
 ### [🔎 Open the Package Browser](https://philippleidig.github.io/twincatbsd-package-repository-history/)
 
@@ -36,11 +36,17 @@ The browser ships two layouts driven by `useIsMobile()` (`max-width: 767px`):
   carries the tools, bottom sheets for the package list, the open tabs and the menus, and a
   list view instead of the drag-and-drop dependency graph.
 
-The Python scripts that refresh the package data are unaffected and still use `pip install -r requirements.txt`.
+The Python script that refreshes the package data (`scripts/fetch_packages.py`) is unaffected and still use `pip install -r requirements.txt`.
 
 ## Disclaimer
 
 This is an independent, community-driven project and is **not affiliated with, endorsed by, or sponsored by Beckhoff Automation GmbH & Co. KG**. "TwinCAT" and "TwinCAT/BSD" are registered trademarks of Beckhoff Automation GmbH & Co. KG. All trademarks belong to their respective owners. The use of these names is solely for descriptive and informational purposes and does not imply any association with or endorsement by the trademark holder.
+
+## Builds
+
+The stable repositories of TwinCAT/BSD 14 and 15 are fetched monthly. The data of each release lives in `data/<release>/` (`packagesite.json` with the current catalogue, `packagehistory.json` with the version of every package per build).
+
+### TwinCAT/BSD 14
 
 | Build  | Release Date | FreeBSD Version | Package Count | Update Date |
 |--------|--------------|-----------------|---------------|-------------|
@@ -74,3 +80,9 @@ This is an independent, community-driven project and is **not affiliated with, e
 | 347903 | 2026-05-21 | 14.4-RELEASE-p5 | 1859 | 2026-08-10 |
 | 388744 | 2026-05-21 | 14.4-RELEASE-p5 | 1859 | 2026-09-10 |
 | 424695 | 2026-10-13 | 14.4-RELEASE-p6 | 1808 | 2026-12-20 |
+
+### TwinCAT/BSD 15
+
+| Build  | Release Date | FreeBSD Version | Package Count | Update Date |
+|--------|--------------|-----------------|---------------|-------------|
+| 462049 | 2026-11-24 | 15.1-RELEASE-p6 | 1807 | 2026-12-20 |

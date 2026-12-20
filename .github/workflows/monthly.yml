@@ -26,12 +26,13 @@ jobs:
       - name: Run Python script
         run: python scripts/fetch_packages.py   
 
-      - name: Upload packagesite.json as artifact
+      - name: Upload package data as artifact
         if: env.REPOSITORY_UPDATED == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: "${{ env.REPOSITORY_DATE }}_${{ env.REPOSITORY_BUILD }}_packagesite.json"
-          path: packagesite.json
+          name: "${{ github.run_id }}_package-data"
+          path: data/
+          retention-days: 90
 
       - name: Configure Git
         run: |
@@ -41,8 +42,8 @@ jobs:
       - name: Add and Commit changes
         if: env.REPOSITORY_UPDATED == 'true'
         run: |
-          git add packagesite.json packagehistory.json README.md
-          git commit -m "${{ env.REPOSITORY_DATE }}_${{ env.REPOSITORY_BUILD }}" 
+          git add data README.md
+          git commit -m "${{ env.COMMIT_MESSAGE }}"
   
       - name: Push changes to main branch
         if: env.REPOSITORY_UPDATED == 'true'

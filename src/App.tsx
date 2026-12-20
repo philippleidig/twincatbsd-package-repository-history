@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useTheme } from './hooks/useTheme';
-import { usePackageData } from './hooks/usePackageData';
+import { usePackageData, RELEASES, DEFAULT_RELEASE, Release } from './hooks/usePackageData';
 import { useIsMobile } from './hooks/useMediaQuery';
 import { Header } from './components/Header';
 import { BottomSheet } from './components/BottomSheet';
@@ -25,12 +25,20 @@ type Tab =
   | { id: string; type: 'reverse'; packageName: string; label: string }
   | { id: string; type: 'impact'; label: string; packageName?: string };
 
+const RELEASE_STORAGE_KEY = 'tcbsd-release';
+
+function loadStoredRelease(): Release {
+  const stored = localStorage.getItem(RELEASE_STORAGE_KEY);
+  return (RELEASES as readonly string[]).includes(stored ?? '') ? (stored as Release) : DEFAULT_RELEASE;
+}
+
 let tabSequence = 0;
 const nextTabId = (prefix: string) => `${prefix}-${Date.now()}-${tabSequence++}`;
 
 function App() {
   const { theme, toggleTheme } = useTheme();
-  const { packageSite, packageHistory, loading, error } = usePackageData();
+  const [selectedRelease, setSelectedRelease] = useState<Release>(loadStoredRelease);
+  const { packageSite, packageHistory, loading, error } = usePackageData(selectedRelease);
   const isMobile = useIsMobile();
   const [selectedBuild, setSelectedBuild] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -46,6 +54,16 @@ function App() {
       setTabSheetOpen(false);
     }
   }, [isMobile]);
+
+  // Builds and packages differ between releases: start over with the latest build.
+  const selectRelease = useCallback((release: Release) => {
+    localStorage.setItem(RELEASE_STORAGE_KEY, release);
+    setSelectedRelease(release);
+    setSelectedBuild('');
+    setOpenTabs([]);
+    setActiveTabId(null);
+    setTabSheetOpen(false);
+  }, []);
 
   const latestBuild = useMemo(() => {
     if (!packageHistory) return '';
@@ -287,6 +305,9 @@ function App() {
           compact
           theme={theme}
           onToggleTheme={toggleTheme}
+          releases={RELEASES}
+          selectedRelease={selectedRelease}
+          onSelectRelease={selectRelease}
           builds={packageHistory.builds}
           selectedBuild={currentBuild}
           onSelectBuild={setSelectedBuild}
@@ -342,6 +363,9 @@ function App() {
       <Header
         theme={theme}
         onToggleTheme={toggleTheme}
+        releases={RELEASES}
+        selectedRelease={selectedRelease}
+        onSelectRelease={selectRelease}
         builds={packageHistory.builds}
         selectedBuild={currentBuild}
         onSelectBuild={setSelectedBuild}
