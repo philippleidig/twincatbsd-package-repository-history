@@ -1,6 +1,8 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useTheme } from './hooks/useTheme';
-import { usePackageData, RELEASES, DEFAULT_RELEASE, Release } from './hooks/usePackageData';
+import { usePackageData } from './hooks/usePackageData';
+import { DATASETS, DEFAULT_DATASET, Dataset, findDataset } from './data/datasets';
+import { sortBuildIds } from './utils/builds';
 import { useIsMobile } from './hooks/useMediaQuery';
 import { Header } from './components/Header';
 import { BottomSheet } from './components/BottomSheet';
@@ -25,11 +27,10 @@ type Tab =
   | { id: string; type: 'reverse'; packageName: string; label: string }
   | { id: string; type: 'impact'; label: string; packageName?: string };
 
-const RELEASE_STORAGE_KEY = 'tcbsd-release';
+const DATASET_STORAGE_KEY = 'package-browser-dataset';
 
-function loadStoredRelease(): Release {
-  const stored = localStorage.getItem(RELEASE_STORAGE_KEY);
-  return (RELEASES as readonly string[]).includes(stored ?? '') ? (stored as Release) : DEFAULT_RELEASE;
+function loadStoredDataset(): Dataset {
+  return findDataset(localStorage.getItem(DATASET_STORAGE_KEY)) ?? DEFAULT_DATASET;
 }
 
 let tabSequence = 0;
@@ -37,8 +38,8 @@ const nextTabId = (prefix: string) => `${prefix}-${Date.now()}-${tabSequence++}`
 
 function App() {
   const { theme, toggleTheme } = useTheme();
-  const [selectedRelease, setSelectedRelease] = useState<Release>(loadStoredRelease);
-  const { packageSite, packageHistory, loading, error } = usePackageData(selectedRelease);
+  const [dataset, setDataset] = useState<Dataset>(loadStoredDataset);
+  const { packageSite, packageHistory, published, loading, error } = usePackageData(dataset);
   const isMobile = useIsMobile();
   const [selectedBuild, setSelectedBuild] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,10 +56,12 @@ function App() {
     }
   }, [isMobile]);
 
-  // Builds and packages differ between releases: start over with the latest build.
-  const selectRelease = useCallback((release: Release) => {
-    localStorage.setItem(RELEASE_STORAGE_KEY, release);
-    setSelectedRelease(release);
+  // Builds and packages differ between repositories: start over with the latest build.
+  const selectDataset = useCallback((id: string) => {
+    const next = findDataset(id);
+    if (!next) return;
+    localStorage.setItem(DATASET_STORAGE_KEY, next.id);
+    setDataset(next);
     setSelectedBuild('');
     setOpenTabs([]);
     setActiveTabId(null);
@@ -67,8 +70,7 @@ function App() {
 
   const latestBuild = useMemo(() => {
     if (!packageHistory) return '';
-    const builds = Object.keys(packageHistory.builds);
-    return builds.sort((a, b) => Number(b) - Number(a))[0] || '';
+    return sortBuildIds(Object.keys(packageHistory.builds))[0] || '';
   }, [packageHistory]);
 
   const currentBuild = selectedBuild || latestBuild;
@@ -289,6 +291,8 @@ function App() {
       packages={packageSite}
       history={packageHistory}
       selectedBuild={currentBuild}
+      published={published?.[activeTabPkg?.name ?? ''] ?? null}
+      buildLabel={dataset.buildLabel}
       onOpenPackageTab={openPackageInTab}
       onOpenGraph={openGraphInTab}
       onOpenReverse={openReverseInTab}
@@ -305,13 +309,13 @@ function App() {
           compact
           theme={theme}
           onToggleTheme={toggleTheme}
-          releases={RELEASES}
-          selectedRelease={selectedRelease}
-          onSelectRelease={selectRelease}
+          datasets={DATASETS}
+          dataset={dataset}
+          onSelectDataset={selectDataset}
           builds={packageHistory.builds}
           selectedBuild={currentBuild}
           onSelectBuild={setSelectedBuild}
-          onUploadPackageLog={handleUploadPackageLog}
+          onUploadPackageLog={dataset.supportsPackageLog ? handleUploadPackageLog : undefined}
           onCompareBuilds={handleCompareBuilds}
           onImpactAnalysis={() => handleImpactAnalysis()}
         />
@@ -343,7 +347,7 @@ function App() {
           onOpenTabs={() => (openTabs.length > 0 ? setTabSheetOpen(true) : setPackageSheetOpen(true))}
           onCompareBuilds={handleCompareBuilds}
           onImpactAnalysis={() => handleImpactAnalysis()}
-          onUploadPackageLog={handleUploadPackageLog}
+          onUploadPackageLog={dataset.supportsPackageLog ? handleUploadPackageLog : undefined}
         />
 
         <BottomSheet
@@ -363,13 +367,13 @@ function App() {
       <Header
         theme={theme}
         onToggleTheme={toggleTheme}
-        releases={RELEASES}
-        selectedRelease={selectedRelease}
-        onSelectRelease={selectRelease}
+        datasets={DATASETS}
+        dataset={dataset}
+        onSelectDataset={selectDataset}
         builds={packageHistory.builds}
         selectedBuild={currentBuild}
         onSelectBuild={setSelectedBuild}
-        onUploadPackageLog={handleUploadPackageLog}
+        onUploadPackageLog={dataset.supportsPackageLog ? handleUploadPackageLog : undefined}
         onCompareBuilds={handleCompareBuilds}
         onImpactAnalysis={() => handleImpactAnalysis()}
       />
@@ -429,7 +433,7 @@ function App() {
 
       <footer className="shrink-0 border-t border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-4 py-2 text-center text-xs text-slate-500 dark:text-slate-400">
         This is an independent, community-driven project — not affiliated with, endorsed by, or sponsored by Beckhoff Automation GmbH &amp; Co. KG.
-        "TwinCAT" and "TwinCAT/BSD" are registered trademarks of Beckhoff Automation GmbH &amp; Co. KG.
+        "TwinCAT", "TwinCAT/BSD" and "Beckhoff RT Linux" are registered trademarks of Beckhoff Automation GmbH &amp; Co. KG.
       </footer>
     </div>
   );

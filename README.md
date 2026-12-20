@@ -5,11 +5,11 @@
   <img src="public/images/twincatbsd.svg" alt="TwinCAT/BSD" width="280">
 </picture>
 
-# TwinCAT/BSD - Package History
+# TwinCAT/BSD & RT Linux - Package History
 
 ### [🔎 Open the Package Browser](https://philippleidig.github.io/twincatbsd-package-repository-history/)
 
-Browse every package of the TwinCAT/BSD repository, compare builds, inspect dependencies and analyse the impact of an update — directly in your browser.
+Browse every package of the TwinCAT/BSD and Beckhoff RT Linux repositories, compare builds, inspect dependencies and analyse the impact of an update — directly in your browser.
 
 </div>
 
@@ -36,17 +36,39 @@ The browser ships two layouts driven by `useIsMobile()` (`max-width: 767px`):
   carries the tools, bottom sheets for the package list, the open tabs and the menus, and a
   list view instead of the drag-and-drop dependency graph.
 
-The Python script that refreshes the package data (`scripts/fetch_packages.py`) is unaffected and still use `pip install -r requirements.txt`.
+The Python scripts that refresh the package data are unaffected and still use `pip install -r requirements.txt`.
 
 ## Disclaimer
 
-This is an independent, community-driven project and is **not affiliated with, endorsed by, or sponsored by Beckhoff Automation GmbH & Co. KG**. "TwinCAT" and "TwinCAT/BSD" are registered trademarks of Beckhoff Automation GmbH & Co. KG. All trademarks belong to their respective owners. The use of these names is solely for descriptive and informational purposes and does not imply any association with or endorsement by the trademark holder.
+This is an independent, community-driven project and is **not affiliated with, endorsed by, or sponsored by Beckhoff Automation GmbH & Co. KG**. "TwinCAT", "TwinCAT/BSD" and "Beckhoff RT Linux" are registered trademarks of Beckhoff Automation GmbH & Co. KG. All trademarks belong to their respective owners. The use of these names is solely for descriptive and informational purposes and does not imply any association with or endorsement by the trademark holder.
 
-## Builds
+## Package data
 
-The stable repositories of TwinCAT/BSD 14 and 15 are fetched monthly. The data of each release lives in `data/<release>/` (`packagesite.json` with the current catalogue, `packagehistory.json` with the version of every package per build).
+TwinCAT/BSD and Beckhoff RT Linux are kept apart: each has its own fetch script, workflow and data folder.
+
+| | TwinCAT/BSD | Beckhoff RT Linux |
+|---|---|---|
+| Source | `https://tcbsd.beckhoff.com/TCBSD/<release>/stable/packages/` | `https://deb.beckhoff.com/debian` (suite `trixie-stable`, myBeckhoff login) |
+| Script | `scripts/tcbsd/fetch_packages.py` | `scripts/rtlinux/fetch_packages.py` |
+| Workflow | `.github/workflows/tcbsd.yml` (monthly) | `.github/workflows/rtlinux.yml` (weekly) |
+| Data | `data/tcbsd/<release>/` | `data/rtlinux/trixie/<arch>/`, `data/rtlinux/published.json` |
+| Snapshot id | Repository version (build number) | Date of the suite's `InRelease` |
+
+Every data folder holds `packagesite.json` (the current catalogue) and `packagehistory.json` (the version of every package per build or snapshot). For RT Linux, `published.json` additionally records when each package version appeared in the repository pool; versions stay listed after Beckhoff removes them. Pool dates before the first run of this project are the file dates on the server at that time.
+
+The RT Linux workflow reads the login from the repository secrets `BECKHOFF_DEB_LOGIN` and `BECKHOFF_DEB_PASSWORD`.
+
+## TwinCAT/BSD
+
+### TwinCAT/BSD 15
+
+| Build  | Release Date | FreeBSD Version | Package Count | Update Date |
+|--------|--------------|-----------------|---------------|-------------|
+| 462049 | 2026-11-24 | 15.1-RELEASE-p6 | 1807 | 2026-12-20 |
 
 ### TwinCAT/BSD 14
+
+No longer fetched: Beckhoff continues with TwinCAT/BSD 15. The data in `data/tcbsd/14/` is kept as an archive.
 
 | Build  | Release Date | FreeBSD Version | Package Count | Update Date |
 |--------|--------------|-----------------|---------------|-------------|
@@ -81,8 +103,10 @@ The stable repositories of TwinCAT/BSD 14 and 15 are fetched monthly. The data o
 | 388744 | 2026-05-21 | 14.4-RELEASE-p5 | 1859 | 2026-09-10 |
 | 424695 | 2026-10-13 | 14.4-RELEASE-p6 | 1808 | 2026-12-20 |
 
-### TwinCAT/BSD 15
+## Beckhoff RT Linux
 
-| Build  | Release Date | FreeBSD Version | Package Count | Update Date |
-|--------|--------------|-----------------|---------------|-------------|
-| 462049 | 2026-11-24 | 15.1-RELEASE-p6 | 1807 | 2026-12-20 |
+### trixie-stable
+
+| Release Date | Suite | amd64 Packages | arm64 Packages | Update Date |
+|--------------|-------|----------------|----------------|-------------|
+| 2026-12-07 | trixie-stable | 429 | 405 | 2026-12-20 |

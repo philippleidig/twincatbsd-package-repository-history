@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { sortBuilds, formatBuild, osVersion } from '../utils/builds';
 import { PackageHistory, BuildCompareResult, BuildCompareStatus } from '../types/package';
 import { compareBuilds } from '../utils/packageLogParser';
 
@@ -12,7 +13,7 @@ interface BuildCompareProps {
 
 export function BuildCompare({ history, initialBuildA, initialBuildB }: BuildCompareProps) {
   const sortedBuilds = useMemo(
-    () => Object.entries(history.builds).sort(([a], [b]) => Number(b) - Number(a)),
+    () => sortBuilds(history.builds),
     [history.builds]
   );
 
@@ -108,7 +109,7 @@ export function BuildCompare({ history, initialBuildA, initialBuildB }: BuildCom
               >
                 {sortedBuilds.map(([buildId, info]) => (
                   <option key={buildId} value={buildId}>
-                    {buildId} ({info.release_date})
+                    {formatBuild(buildId, info)}
                   </option>
                 ))}
               </select>
@@ -131,7 +132,7 @@ export function BuildCompare({ history, initialBuildA, initialBuildB }: BuildCom
               >
                 {sortedBuilds.map(([buildId, info]) => (
                   <option key={buildId} value={buildId}>
-                    {buildId} ({info.release_date})
+                    {formatBuild(buildId, info)}
                   </option>
                 ))}
               </select>
@@ -163,7 +164,7 @@ export function BuildCompare({ history, initialBuildA, initialBuildB }: BuildCom
               <div className="text-lg font-semibold text-twincat-red mb-1">{buildA}</div>
               <div className="text-sm text-slate-600 dark:text-slate-400 space-y-0.5">
                 <div>Release: {buildInfoA.release_date}</div>
-                <div>FreeBSD: {buildInfoA.freebsd_version}</div>
+                <div>OS: {osVersion(buildInfoA)}</div>
                 <div>Packages: {buildInfoA.packages_count}</div>
               </div>
             </div>
@@ -174,7 +175,7 @@ export function BuildCompare({ history, initialBuildA, initialBuildB }: BuildCom
               <div className="text-lg font-semibold text-twincat-red mb-1">{buildB}</div>
               <div className="text-sm text-slate-600 dark:text-slate-400 space-y-0.5">
                 <div>Release: {buildInfoB.release_date}</div>
-                <div>FreeBSD: {buildInfoB.freebsd_version}</div>
+                <div>OS: {osVersion(buildInfoB)}</div>
                 <div>Packages: {buildInfoB.packages_count}</div>
               </div>
             </div>

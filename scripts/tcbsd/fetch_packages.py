@@ -11,11 +11,13 @@ from datetime import datetime
 from urllib.parse import urljoin
 
 
-# TwinCAT/BSD major releases that are tracked. Each one is fetched from its own
-# stable repository and stored in its own data folder (data/<release>/).
+# TwinCAT/BSD major releases that are fetched. Each one is read from its own
+# stable repository and stored in its own data folder (data/tcbsd/<release>/).
+# TwinCAT/BSD 14 is no longer fetched: Beckhoff continues with 15 and the 14 data
+# in data/tcbsd/14/ is kept as an archive.
 REPOSITORY_BASE_URL = 'https://tcbsd.beckhoff.com/TCBSD/'
-RELEASES = ['14', '15']
-DATA_PATH = 'data'
+RELEASES = ['15']
+DATA_PATH = os.path.join('data', 'tcbsd')
 
 # pkg 2.x publishes the catalogue as packagesite.pkg (still a zstd-compressed tar).
 # packagesite.tzst is the legacy name used by older repositories; it is only tried
@@ -27,7 +29,7 @@ PACKAGESITE_TZST_PATH = 'packagesite.tzst'
 PACKAGESITE_TAR_PATH = 'packagesite.tar'
 PACKAGESITE_YAML_PATH = 'packagesite.yaml'
 PACKAGESITE_JSON_PATH = 'packagesite.json'
-TEMP_PATH = 'temp'
+TEMP_PATH = os.path.join('temp', 'tcbsd')
 
 PACKAGEHISTORY_JSON_PATH = 'packagehistory.json'
 README_PATH = "README.md"

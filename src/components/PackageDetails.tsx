@@ -2,19 +2,27 @@ import { useMemo } from 'react';
 import { Package, PackageSite, PackageHistory } from '../types/package';
 import { DependencyTree } from './DependencyTree';
 import { resolveDependencyTree, countTotalDependencies } from '../utils/dependencyResolver';
+import { sortBuildIds } from '../utils/builds';
 
 interface PackageDetailsProps {
   pkg: Package | null;
   packages: PackageSite;
   history: PackageHistory;
   selectedBuild: string;
+  /**
+   * RT Linux: version -> date its .deb file appeared in the repository pool.
+   * Also lists versions that never were part of a recorded snapshot.
+   */
+  published?: Record<string, string> | null;
+  /** "Build" for TwinCAT/BSD, "Snapshot" for RT Linux. */
+  buildLabel?: string;
   onOpenPackageTab?: (packageName: string) => void;
   onOpenGraph?: (packageName: string) => void;
   onOpenReverse?: (packageName: string) => void;
   onOpenImpact?: (packageName: string) => void;
 }
 
-export function PackageDetails({ pkg, packages, history, selectedBuild, onOpenPackageTab, onOpenGraph, onOpenReverse, onOpenImpact }: PackageDetailsProps) {
+export function PackageDetails({ pkg, packages, history, selectedBuild, published, buildLabel = 'Build', onOpenPackageTab, onOpenGraph, onOpenReverse, onOpenImpact }: PackageDetailsProps) {
   const dependencyTree = useMemo(() => {
     if (!pkg) return [];
     return resolveDependencyTree(pkg.name, packages);
@@ -36,7 +44,8 @@ export function PackageDetails({ pkg, packages, history, selectedBuild, onOpenPa
   }
 
   const versionHistory = history.packages[pkg.name]?.versions || {};
-  const sortedBuilds = Object.keys(history.builds).sort((a, b) => Number(b) - Number(a));
+  const sortedBuilds = sortBuildIds(Object.keys(history.builds));
+  const publishedVersions = Object.entries(published ?? {}).sort(([, a], [, b]) => b.localeCompare(a));
 
   const hasDependencies = dependencyTree.length > 0;
 
@@ -163,7 +172,7 @@ export function PackageDetails({ pkg, packages, history, selectedBuild, onOpenPa
                 <table className="w-full min-w-[20rem] text-sm">
                   <thead>
                     <tr className="text-left text-slate-500 dark:text-slate-400">
-                      <th className="pb-2 font-medium">Build</th>
+                      <th className="pb-2 font-medium">{buildLabel}</th>
                       <th className="pb-2 font-medium">Release Date</th>
                       <th className="pb-2 font-medium">Version</th>
                     </tr>
@@ -194,6 +203,42 @@ export function PackageDetails({ pkg, packages, history, selectedBuild, onOpenPa
               </div>
             </div>
           </div>
+
+          {publishedVersions.length > 0 && (
+            <div className="bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 mb-6" data-testid="published-versions">
+              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="font-semibold text-slate-800 dark:text-slate-200">Published Versions</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Date each version appeared on the package server (all suites)
+                </p>
+              </div>
+              <div className="p-4">
+                <div className="max-h-64 overflow-auto">
+                  <table className="w-full min-w-[20rem] text-sm">
+                    <thead>
+                      <tr className="text-left text-slate-500 dark:text-slate-400">
+                        <th className="pb-2 font-medium">Published</th>
+                        <th className="pb-2 font-medium">Version</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-slate-700 dark:text-slate-300">
+                      {publishedVersions.map(([version, date]) => {
+                        const isCurrent = version === pkg.version;
+                        return (
+                          <tr key={version} className={isCurrent ? 'bg-twincat-red/5' : ''}>
+                            <td className="py-1.5 whitespace-nowrap pr-4">{date}</td>
+                            <td className={`py-1.5 break-all ${isCurrent ? 'font-semibold text-twincat-red' : ''}`}>
+                              {version}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
 
           {pkg.desc && (
             <div className="bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">

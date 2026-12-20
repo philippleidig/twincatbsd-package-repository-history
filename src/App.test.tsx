@@ -176,22 +176,25 @@ describe('App on desktop', () => {
     expect(screen.getByRole('button', { name: 'Close gtk3' })).toBeInTheDocument();
   });
 
-  it('loads the newest release first and switches to the data of another release', async () => {
+  it('loads TwinCAT/BSD 15 first and keeps RT Linux data apart', async () => {
     setViewport('desktop');
     const fetchMock = mockPackageDataFetch();
     const user = userEvent.setup();
     render(<App />);
     await screen.findByAltText('TwinCAT/BSD');
 
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/data\/15\/packagehistory\.json$/));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/data\/tcbsd\/15\/packagehistory\.json$/));
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/rtlinux/));
     await openPackage(user, 'gtk3');
 
-    await user.selectOptions(screen.getByLabelText('TwinCAT/BSD:'), '14');
-    await screen.findByAltText('TwinCAT/BSD');
+    await user.selectOptions(screen.getByLabelText('Repository:'), 'rtlinux-trixie-amd64');
+    await screen.findByRole('img', { name: 'Beckhoff RT Linux' });
 
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/data\/14\/packagehistory\.json$/));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/data\/rtlinux\/trixie\/amd64\/packagehistory\.json$/));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/data\/rtlinux\/published\.json$/));
     expect(screen.queryByRole('button', { name: 'Close gtk3' })).not.toBeInTheDocument();
-    expect(localStorage.getItem('tcbsd-release')).toBe('14');
+    expect(screen.queryByRole('button', { name: 'Upload packages.log' })).not.toBeInTheDocument();
+    expect(localStorage.getItem('package-browser-dataset')).toBe('rtlinux-trixie-amd64');
   });
 
   it('keeps the disclaimer in the footer', async () => {

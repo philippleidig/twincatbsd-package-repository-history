@@ -34,7 +34,12 @@ export interface PackageSite {
 
 export interface BuildInfo {
   release_date: string;
-  freebsd_version: string;
+  /** TwinCAT/BSD */
+  freebsd_version?: string;
+  /** RT Linux: Debian distribution and suite */
+  os_version?: string;
+  /** RT Linux: exact Date of the suite's InRelease file */
+  release_timestamp?: string;
   packages_count: string | number;
   update_date: string;
 }
@@ -42,6 +47,9 @@ export interface BuildInfo {
 export interface PackageVersions {
   versions: Record<string, string>;
 }
+
+/** RT Linux: package name -> version -> date its .deb file appeared in the pool. */
+export type PublishedDates = Record<string, Record<string, string>>;
 
 export interface PackageHistory {
   builds: Record<string, BuildInfo>;

@@ -66,10 +66,18 @@ export const packageHistory: PackageHistory = {
 };
 
 /** Serve the fixtures to `usePackageData` without touching the network. */
+export const publishedDates = {
+  gtk3: { '3.24.43': '2026-11-30 10:02', '3.24.41': '2025-07-04 11:17' },
+};
+
 export function mockPackageDataFetch() {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
-    const body = url.includes('packagehistory') ? packageHistory : packageSite;
+    const body = url.includes('packagehistory')
+      ? packageHistory
+      : url.includes('published')
+        ? publishedDates
+        : packageSite;
     return {
       ok: true,
       status: 200,

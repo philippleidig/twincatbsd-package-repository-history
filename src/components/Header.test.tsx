@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Header } from './Header';
 import { packageHistory } from '../test/fixtures';
+import { DATASETS, DEFAULT_DATASET, findDataset } from '../data/datasets';
 
 const ACTION_LABELS = [
   'Compare Builds',
@@ -15,9 +16,9 @@ function setup(overrides: Partial<React.ComponentProps<typeof Header>> = {}) {
   const props = {
     theme: 'light' as const,
     onToggleTheme: vi.fn(),
-    releases: ['15', '14'] as const,
-    selectedRelease: '15' as const,
-    onSelectRelease: vi.fn(),
+    datasets: DATASETS,
+    dataset: DEFAULT_DATASET,
+    onSelectDataset: vi.fn(),
     builds: packageHistory.builds,
     selectedBuild: '347903',
     onSelectBuild: vi.fn(),
@@ -56,12 +57,25 @@ describe('Header (desktop)', () => {
     expect(props.onSelectBuild).toHaveBeenCalledWith('334630');
   });
 
-  it('reports release changes', async () => {
+  it('groups the repositories by product and reports changes', async () => {
     const { props, user } = setup();
 
-    expect(screen.getByLabelText('TwinCAT/BSD:')).toHaveValue('15');
-    await user.selectOptions(screen.getByLabelText('TwinCAT/BSD:'), '14');
-    expect(props.onSelectRelease).toHaveBeenCalledWith('14');
+    const select = screen.getByLabelText('Repository:');
+    expect(select).toHaveValue('tcbsd-15');
+    expect(screen.getByRole('group', { name: 'TwinCAT/BSD' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Beckhoff RT Linux' })).toBeInTheDocument();
+
+    await user.selectOptions(select, 'rtlinux-trixie-amd64');
+    expect(props.onSelectDataset).toHaveBeenCalledWith('rtlinux-trixie-amd64');
+  });
+
+  it('drops the packages.log upload and the TwinCAT/BSD logo for RT Linux', () => {
+    setup({ dataset: findDataset('rtlinux-trixie-amd64')!, onUploadPackageLog: undefined });
+
+    expect(screen.queryByRole('button', { name: 'Upload packages.log' })).not.toBeInTheDocument();
+    expect(screen.queryByAltText('TwinCAT/BSD')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Beckhoff RT Linux' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Snapshot:')).toBeInTheDocument();
   });
 });
 
@@ -94,11 +108,12 @@ describe('Header (compact / phone)', () => {
     expect(props.onSelectBuild).toHaveBeenCalledWith('334630');
   });
 
-  it('switches releases', async () => {
+  it('switches repositories', async () => {
     const { props, user } = setup({ compact: true });
 
     expect(screen.getByRole('option', { name: 'BSD 14' })).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('TwinCAT/BSD release'), '14');
-    expect(props.onSelectRelease).toHaveBeenCalledWith('14');
+    expect(screen.getByRole('option', { name: 'RTL arm64' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Repository'), 'tcbsd-14');
+    expect(props.onSelectDataset).toHaveBeenCalledWith('tcbsd-14');
   });
 });

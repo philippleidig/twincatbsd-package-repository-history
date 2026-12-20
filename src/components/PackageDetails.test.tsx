@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PackageDetails } from './PackageDetails';
-import { packageHistory, packageSite } from '../test/fixtures';
+import { packageHistory, packageSite, publishedDates } from '../test/fixtures';
 
 function setup(overrides: Partial<React.ComponentProps<typeof PackageDetails>> = {}) {
   const props = {
@@ -65,5 +65,22 @@ describe('PackageDetails', () => {
     const table = screen.getByRole('table');
     expect(within(table).getByText('334630')).toBeInTheDocument();
     expect(within(table).getByText('3.24.42')).toBeInTheDocument();
+  });
+
+  it('lists the publication date of every version when the repository records them', () => {
+    setup({ published: publishedDates.gtk3, buildLabel: 'Snapshot' });
+
+    const table = screen.getByTestId('published-versions');
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map(row => row.textContent)).toEqual([
+      '2026-11-30 10:023.24.43',
+      '2025-07-04 11:173.24.41',
+    ]);
+    expect(screen.getByRole('columnheader', { name: 'Snapshot' })).toBeInTheDocument();
+  });
+
+  it('shows no publication table without dates', () => {
+    setup();
+    expect(screen.queryByTestId('published-versions')).not.toBeInTheDocument();
   });
 });

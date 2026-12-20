@@ -1,4 +1,5 @@
 import { useState, useMemo, ReactNode } from 'react';
+import { sortBuilds, formatBuild } from '../utils/builds';
 import { PackageHistory, ImpactResult } from '../types/package';
 import { analyzeUpdateImpact } from '../utils/dependencyResolver';
 
@@ -18,7 +19,7 @@ export function UpdateImpactAnalysis({
   onOpenPackageTab,
 }: UpdateImpactAnalysisProps) {
   const sortedBuilds = useMemo(
-    () => Object.entries(history.builds).sort(([a], [b]) => Number(b) - Number(a)),
+    () => sortBuilds(history.builds),
     [history.builds]
   );
 
@@ -114,7 +115,7 @@ export function UpdateImpactAnalysis({
                 >
                   {sortedBuilds.map(([buildId, info]) => (
                     <option key={buildId} value={buildId}>
-                      {buildId} ({info.release_date})
+                      {formatBuild(buildId, info)}
                     </option>
                   ))}
                 </select>
@@ -137,7 +138,7 @@ export function UpdateImpactAnalysis({
                 >
                   {sortedBuilds.map(([buildId, info]) => (
                     <option key={buildId} value={buildId}>
-                      {buildId} ({info.release_date})
+                      {formatBuild(buildId, info)}
                     </option>
                   ))}
                 </select>

@@ -1,17 +1,19 @@
 import { useRef } from 'react';
 import { BuildInfo } from '../types/package';
-import type { Release } from '../hooks/usePackageData';
+import { Dataset, PRODUCTS } from '../data/datasets';
+import { sortBuilds, formatBuild, osVersion } from '../utils/builds';
 
 interface HeaderProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
-  releases: readonly Release[];
-  selectedRelease: Release;
-  onSelectRelease: (release: Release) => void;
+  datasets: Dataset[];
+  dataset: Dataset;
+  onSelectDataset: (datasetId: string) => void;
   builds: Record<string, BuildInfo>;
   selectedBuild: string;
   onSelectBuild: (buildId: string) => void;
-  onUploadPackageLog: (content: string) => void;
+  /** Left out for repositories without a packages.log check (RT Linux). */
+  onUploadPackageLog?: (content: string) => void;
   onCompareBuilds: () => void;
   onImpactAnalysis: () => void;
   /**
@@ -21,7 +23,7 @@ interface HeaderProps {
   compact?: boolean;
 }
 
-export function Header({ theme, onToggleTheme, releases, selectedRelease, onSelectRelease, builds, selectedBuild, onSelectBuild, onUploadPackageLog, onCompareBuilds, onImpactAnalysis, compact = false }: HeaderProps) {
+export function Header({ theme, onToggleTheme, datasets, dataset, onSelectDataset, builds, selectedBuild, onSelectBuild, onUploadPackageLog, onCompareBuilds, onImpactAnalysis, compact = false }: HeaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -30,40 +32,63 @@ export function Header({ theme, onToggleTheme, releases, selectedRelease, onSele
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        onUploadPackageLog(reader.result);
+        onUploadPackageLog?.(reader.result);
       }
     };
     reader.readAsText(file);
     // Reset so the same file can be uploaded again
     e.target.value = '';
   };
-  const sortedBuilds = Object.entries(builds).sort(([a], [b]) => Number(b) - Number(a));
+  const sortedBuilds = sortBuilds(builds);
   const currentBuild = builds[selectedBuild];
+
+  /** One selector for every repository, grouped by product so TwinCAT/BSD and RT Linux stay apart. */
+  const datasetOptions = (short: boolean) =>
+    PRODUCTS.map((product) => (
+      <optgroup key={product.id} label={product.label}>
+        {datasets
+          .filter((d) => d.product === product.id)
+          .map((d) => (
+            <option key={d.id} value={d.id}>
+              {short ? d.shortLabel : d.label}
+            </option>
+          ))}
+      </optgroup>
+    ));
+
+  const branding = (className: string) =>
+    dataset.product === 'tcbsd' ? (
+      <img src="./images/twincatbsd.svg" alt="TwinCAT/BSD" className={className} />
+    ) : (
+      <span
+        role="img"
+        aria-label="Beckhoff RT Linux"
+        className="shrink-0 text-lg md:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap"
+      >
+        RT <span className="text-twincat-red">Linux</span>
+      </span>
+    );
 
   if (compact) {
     return (
       <header className="shrink-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-3 py-2 flex items-center justify-between gap-3 shadow-xs">
-        <img src="./images/twincatbsd.svg" alt="TwinCAT/BSD" className="h-6 shrink-0" />
+        {branding('h-6 shrink-0')}
 
         <div className="flex items-center gap-2 min-w-0">
-        <label htmlFor="release-select" className="sr-only">
-          TwinCAT/BSD release
+        <label htmlFor="dataset-select" className="sr-only">
+          Repository
         </label>
         <select
-          id="release-select"
-          value={selectedRelease}
-          onChange={(e) => onSelectRelease(e.target.value as Release)}
-          className="min-h-11 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-2 text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-twincat-red"
+          id="dataset-select"
+          value={dataset.id}
+          onChange={(e) => onSelectDataset(e.target.value)}
+          className="min-h-11 max-w-32 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-2 text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-twincat-red"
         >
-          {releases.map((release) => (
-            <option key={release} value={release}>
-              BSD {release}
-            </option>
-          ))}
+          {datasetOptions(true)}
         </select>
 
         <label htmlFor="build-select" className="sr-only">
-          Build
+          {dataset.buildLabel}
         </label>
         <select
           id="build-select"
@@ -73,7 +98,7 @@ export function Header({ theme, onToggleTheme, releases, selectedRelease, onSele
         >
           {sortedBuilds.map(([buildId]) => (
             <option key={buildId} value={buildId}>
-              Build {buildId}
+              {dataset.buildLabel === 'Build' ? `Build ${buildId}` : buildId}
             </option>
           ))}
         </select>
@@ -85,35 +110,27 @@ export function Header({ theme, onToggleTheme, releases, selectedRelease, onSele
   return (
     <header className="shrink-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-3 md:px-4 py-3 flex items-center justify-between shadow-xs gap-2">
       <div className="flex items-center gap-2 md:gap-4">
-        <img
-          src="./images/twincatbsd.svg"
-          alt="TwinCAT/BSD"
-          className="h-8"
-        />
+        {branding('h-8')}
       </div>
 
       <div className="flex items-center gap-2 md:gap-6 flex-wrap justify-end">
         <div className="flex items-center gap-3">
-          <label htmlFor="release-select" className="hidden sm:inline text-sm font-medium text-slate-600 dark:text-slate-300">
-            TwinCAT/BSD:
+          <label htmlFor="dataset-select" className="hidden sm:inline text-sm font-medium text-slate-600 dark:text-slate-300">
+            Repository:
           </label>
           <select
-            id="release-select"
-            value={selectedRelease}
-            onChange={(e) => onSelectRelease(e.target.value as Release)}
+            id="dataset-select"
+            value={dataset.id}
+            onChange={(e) => onSelectDataset(e.target.value)}
             className="bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-twincat-red"
           >
-            {releases.map((release) => (
-              <option key={release} value={release}>
-                {release}
-              </option>
-            ))}
+            {datasetOptions(false)}
           </select>
         </div>
 
         <div className="flex items-center gap-3">
           <label htmlFor="build-select" className="hidden sm:inline text-sm font-medium text-slate-600 dark:text-slate-300">
-            Build:
+            {dataset.buildLabel}:
           </label>
           <select
             id="build-select"
@@ -123,7 +140,7 @@ export function Header({ theme, onToggleTheme, releases, selectedRelease, onSele
           >
             {sortedBuilds.map(([buildId, info]) => (
               <option key={buildId} value={buildId}>
-                {buildId} ({info.release_date})
+                {formatBuild(buildId, info)}
               </option>
             ))}
           </select>
@@ -132,7 +149,7 @@ export function Header({ theme, onToggleTheme, releases, selectedRelease, onSele
         {currentBuild && (
           <div className="hidden md:flex items-center gap-4 text-sm text-slate-600 dark:text-slate-400">
             <span>
-              <span className="font-medium">FreeBSD:</span> {currentBuild.freebsd_version}
+              <span className="font-medium">{dataset.product === 'tcbsd' ? 'FreeBSD' : 'OS'}:</span> {osVersion(currentBuild)}
             </span>
             <span>
               <span className="font-medium">Packages:</span> {currentBuild.packages_count}
@@ -162,23 +179,27 @@ export function Header({ theme, onToggleTheme, releases, selectedRelease, onSele
           <span className="hidden sm:inline">Impact Analysis</span>
         </button>
 
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors text-sm font-medium text-slate-600 dark:text-slate-300"
-          aria-label="Upload packages.log"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-          </svg>
-          <span className="hidden sm:inline">Upload packages.log</span>
-        </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".log,.txt"
-          onChange={handleFileChange}
-          className="hidden"
-        />
+        {onUploadPackageLog && (
+          <>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors text-sm font-medium text-slate-600 dark:text-slate-300"
+              aria-label="Upload packages.log"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span className="hidden sm:inline">Upload packages.log</span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".log,.txt"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          </>
+        )}
 
         <button
           onClick={onToggleTheme}
