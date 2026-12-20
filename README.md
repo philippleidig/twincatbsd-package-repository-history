@@ -73,3 +73,4 @@ This is an independent, community-driven project and is **not affiliated with, e
 | 347903 | 2026-05-21 | 14.4-RELEASE-p5 | 1859 | 2026-07-10 |
 | 347903 | 2026-05-21 | 14.4-RELEASE-p5 | 1859 | 2026-08-10 |
 | 388744 | 2026-05-21 | 14.4-RELEASE-p5 | 1859 | 2026-09-10 |
+| 424695 | 2026-10-13 | 14.4-RELEASE-p6 | 1808 | 2026-12-20 |
